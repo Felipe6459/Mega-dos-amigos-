@@ -36,6 +36,7 @@
     <p class="small">No primeiro cadastro, confirme seu e-mail caso o Supabase solicite.</p>
   </section>
   <section id="app" class="hidden">
+    <div class="panel" style="text-align:center;padding:14px;margin-top:0"><div class="small">PARTICIPANTES NO BOLÃO</div><div id="participantCount" style="font-size:30px;font-weight:800;color:var(--violet)">—</div></div>
     <div class="panel">
       <div class="row" style="justify-content:space-between"><div><h2 style="margin-bottom:3px">Olá, <span id="myName"></span>!</h2><span class="small">Você pode salvar até 5 jogos com 6 dezenas cada.</span></div><button class="secondary" id="logout">Sair</button></div>
     </div>
@@ -88,6 +89,8 @@
     ]);
     if(e1||e2||e3){say("gameMsg",esc((e1||e2||e3).message),true);return;}
     drawNumbers = result?.numbers || [];
+    const {count:participants,error:countError}=await db.from("profiles").select("id",{count:"exact",head:true});
+    if(!countError) $("participantCount").textContent=participants ?? 0;
     const isOwner = user.id === OWNER_ID;
     $("ownerResultControls").classList.toggle("hidden",!isOwner);
     $("resultDisplay").innerHTML = drawNumbers.length
