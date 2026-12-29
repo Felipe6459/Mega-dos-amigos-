@@ -79,8 +79,11 @@
     $("saveGame").disabled=selected.length!==6;
   }
   async function loadProfile(){
-    const {data,error}=await db.from("profiles").select("id,display_name").eq("id",user.id).single();
-    if(error) throw error; profile=data; $("myName").textContent=profile.display_name;
+    const {data,error}=await db.from("profiles").select("id,display_name").eq("id",user.id).maybeSingle();
+    if(error) throw error;
+    if(!data) return false;
+    profile=data; $("myName").textContent=profile.display_name;
+    return true;
   }
   async function refresh(){
     const [{data:mine,error:e1},{data:all,error:e2},{data:result,error:e3}]=await Promise.all([
@@ -116,7 +119,22 @@
   async function enter(session){
     user=session.user;
     $("authPanel").classList.add("hidden");$("app").classList.remove("hidden");
-    try{await loadProfile();await refresh();}catch(e){say("gameMsg",esc(e.message),true);}
+    try{
+      const hasProfile=await loadProfile();
+      if(!hasProfile){
+        await db.auth.signOut();
+        user=null; profile=null;
+        $("app").classList.add("hidden");$("authPanel").classList.remove("hidden");
+        setAuthMode(false);
+        say("authMsg","Esta sessão pertence a uma conta que não está mais cadastrada no bolão. Entre com sua conta ativa.",true);
+        return;
+      }
+      await refresh();
+    }catch(e){
+      say("gameMsg",esc(e.message),true);
+      $("myGames").textContent="Não foi possível carregar seus jogos.";
+      $("allGames").textContent="Não foi possível carregar os jogos dos participantes.";
+    }
   }
   let signupMode = false;
   function setAuthMode(createAccount){
