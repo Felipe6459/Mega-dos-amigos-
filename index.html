@@ -99,11 +99,11 @@
     $("allGames").innerHTML=all.length?all.map(g=>{
       const hits=g.numbers.filter(n=>drawNumbers.includes(n)).length;
       const adminDelete=isOwner && drawNumbers.length ? `<button class="danger" data-delete="${g.id}">Excluir jogo</button>` : "";
-      return `<div class="person"><div class="row"><h3>${esc(g.profiles?.display_name||"Participante")}</h3><span class="tag">Jogo ${g.game_number}</span>${g.user_id===user.id?'<span class="tag">Seu</span>':''}${drawNumbers.length?`<span class="tag">${hits} acerto(s)</span>`:""}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum ${drawNumbers.includes(n)?"hit":""}">${String(n).padStart(2,"0")}</span>`).join("")}</div>${adminDelete}</div>`;
+      return `<div class="person"><div class="row"><h3>${esc(g.profiles?.display_name||"Participante")}</h3><span class="tag">Jogo ${g.game_number}</span>${g.user_id===user.id?'<span class="tag">Seu</span>':''}${drawNumbers.length?`<span class="tag">${hits} acerto(s)${hits===6?' · GANHOU!':''}</span>`:""}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum ${drawNumbers.includes(n)?"hit":""}">${String(n).padStart(2,"0")}</span>`).join("")}</div>${adminDelete}</div>`;
     }).join(""):"<p class='muted'>Ainda não há jogos cadastrados.</p>";
     $("allGames").querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>deleteGame(b.dataset.delete)));
   }
-  function gameHtml(g, own){const hits=g.numbers.filter(n=>drawNumbers.includes(n)).length;return `<div class="game"><div class="gamehead"><strong>Jogo ${g.game_number}</strong>${drawNumbers.length?`<span class="tag">${hits} acerto(s)</span>`:""}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum ${drawNumbers.includes(n)?"hit":""}">${String(n).padStart(2,"0")}</span>`).join("")}</div></div>`;}
+  function gameHtml(g, own){const hits=g.numbers.filter(n=>drawNumbers.includes(n)).length;return `<div class="game"><div class="gamehead"><strong>Jogo ${g.game_number}</strong>${drawNumbers.length?`<span class="tag">${hits} acerto(s)${hits===6?' · GANHOU!':''}</span>`:""}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum ${drawNumbers.includes(n)?"hit":""}">${String(n).padStart(2,"0")}</span>`).join("")}</div></div>`;}
   async function deleteGame(id){
     if(!confirm("Excluir este jogo?"))return;
     const {error}=await db.from("games").delete().eq("id",id);
