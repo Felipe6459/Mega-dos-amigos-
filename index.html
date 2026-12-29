@@ -103,7 +103,7 @@
   $("signup").onclick=async()=>{
     const display_name=$("name").value.trim(),email=$("email").value.trim(),password=$("password").value;
     if(display_name.length<2){say("authMsg","Informe seu nome (mínimo 2 caracteres).",true);return;}
-    const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name}}});
+    const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name},emailRedirectTo:"https://felipe6459.github.io/Mega-dos-amigos-/"}});
     if(error){say("authMsg",esc(error.message),true);return;}
     if(data.session) enter(data.session); else say("authMsg","Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois entre.");
   };
