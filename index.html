@@ -25,15 +25,16 @@
 <div class="wrap">
   <header class="brand"><div class="ball">✦</div><h1>Mega dos Amigos</h1><p class="sub">Um jogo entre amigos. Escolha seus números e acompanhe os palpites de todos.</p></header>
   <section class="panel" id="authPanel">
-    <h2>Entrar ou criar conta</h2>
+    <h2 id="authTitle">Entrar no bolão</h2>
     <div class="grid">
-      <div><label for="name">Seu nome (para cadastro)</label><input id="name" maxlength="40" placeholder="Como quer aparecer no grupo"></div>
+      <div id="nameField" class="hidden"><label for="name">Seu nome</label><input id="name" maxlength="40" autocomplete="name" placeholder="Como quer aparecer no grupo"></div>
       <div><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="voce@email.com"></div>
-      <div><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Mínimo de 6 caracteres"></div>
+      <div><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha"></div>
     </div>
-    <div class="row"><button id="signup">Criar conta</button><button class="secondary" id="login">Entrar</button></div>
+    <div class="row"><button id="login">Entrar</button><button class="secondary hidden" id="signup">Criar conta</button></div>
+    <p class="small" id="authSwitch">Ainda não tem cadastro? <a href="#" id="showSignup" style="color:#b69aff">Criar uma conta</a></p>
     <div id="authMsg" aria-live="polite"></div>
-    <p class="small">No primeiro cadastro, confirme seu e-mail caso o Supabase solicite.</p>
+    <p class="small hidden" id="signupNote">No primeiro cadastro, confirme seu e-mail caso o Supabase solicite.</p>
   </section>
   <section id="app" class="hidden">
     <div class="panel" style="text-align:center;padding:14px;margin-top:0"><div class="small">PARTICIPANTES NO BOLÃO</div><div id="participantCount" style="font-size:30px;font-weight:800;color:var(--violet)">—</div></div>
@@ -117,12 +118,29 @@
     $("authPanel").classList.add("hidden");$("app").classList.remove("hidden");
     try{await loadProfile();await refresh();}catch(e){say("gameMsg",esc(e.message),true);}
   }
+  let signupMode = false;
+  function setAuthMode(createAccount){
+    signupMode = createAccount;
+    $("authTitle").textContent = createAccount ? "Criar conta no bolão" : "Entrar no bolão";
+    $("nameField").classList.toggle("hidden",!createAccount);
+    $("signup").classList.toggle("hidden",!createAccount);
+    $("login").classList.toggle("hidden",createAccount);
+    $("authSwitch").innerHTML = createAccount
+      ? 'Já tem cadastro? <a href="#" id="showLogin" style="color:#b69aff">Voltar para entrar</a>'
+      : 'Ainda não tem cadastro? <a href="#" id="showSignup" style="color:#b69aff">Criar uma conta</a>';
+    $("signupNote").classList.toggle("hidden",!createAccount);
+    say("authMsg","");
+    const link = $(createAccount ? "showLogin" : "showSignup");
+    link.onclick = e => {e.preventDefault();setAuthMode(!createAccount);};
+  }
+  $("showSignup").onclick=e=>{e.preventDefault();setAuthMode(true);};
   $("signup").onclick=async()=>{
     const display_name=$("name").value.trim(),email=$("email").value.trim(),password=$("password").value;
     if(display_name.length<2){say("authMsg","Informe seu nome (mínimo 2 caracteres).",true);return;}
+    if(!email||!password){say("authMsg","Preencha seu e-mail e sua senha.",true);return;}
     const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name},emailRedirectTo:"https://felipe6459.github.io/Mega-dos-amigos-/"}});
     if(error){say("authMsg",esc(error.message),true);return;}
-    if(data.session) enter(data.session); else say("authMsg","Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois entre.");
+    if(data.session) enter(data.session); else {setAuthMode(false);say("authMsg","Cadastro iniciado! Confira seu e-mail e depois entre com sua senha.");}
   };
   $("login").onclick=async()=>{
     const email=$("email").value.trim(),password=$("password").value;
@@ -154,8 +172,16 @@
   };
   $("clearPick").onclick=()=>{selected=[];renderSelected();};
   drawPad();
-  db.auth.getSession().then(({data})=>{if(data.session)enter(data.session);});
-  db.auth.onAuthStateChange((_event,session)=>{if(session&&!user)enter(session);});
+  setAuthMode(false);
+  $("authTitle").textContent = "Verificando seu acesso...";
+  db.auth.getSession().then(({data,error})=>{
+    if(data?.session) enter(data.session);
+    else {$("authTitle").textContent="Entrar no bolão";}
+  }).catch(()=>{$("authTitle").textContent="Entrar no bolão";});
+  db.auth.onAuthStateChange((event,session)=>{
+    if(session&&!user) enter(session);
+    if(event==="SIGNED_OUT"){user=null;$("app").classList.add("hidden");$("authPanel").classList.remove("hidden");setAuthMode(false);}
+  });
 })();
 </script>
 </body>
