@@ -125,8 +125,14 @@
     if(data.session) enter(data.session); else say("authMsg","Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois entre.");
   };
   $("login").onclick=async()=>{
-    const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-    if(error){say("authMsg",esc(error.message),true);return;} enter(data.session);
+    const email=$("email").value.trim(),password=$("password").value;
+    if(!email || !password){say("authMsg","Preencha seu e-mail e sua senha para entrar.",true);return;}
+    const {data,error}=await db.auth.signInWithPassword({email,password});
+    if(error){
+      const message=error.message==="Invalid login credentials"?"E-mail ou senha incorretos. Confira os dados ou crie sua conta.":error.message;
+      say("authMsg",esc(message),true);return;
+    }
+    say("authMsg","");enter(data.session);
   };
   $("logout").onclick=async()=>{await db.auth.signOut();user=null;$("app").classList.add("hidden");$("authPanel").classList.remove("hidden");};
   $("saveGame").onclick=async()=>{
