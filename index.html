@@ -44,6 +44,7 @@
       <div class="row" id="numberPad"></div><div class="balls" id="chosen"></div>
       <div class="row"><button id="saveGame" disabled>Salvar jogo</button><button class="secondary" id="clearPick">Limpar seleção</button><span class="small" id="pickCount">0 de 6 selecionados</span></div><div id="gameMsg"></div>
     </section>
+    <section class="panel" id="resultPanel"><h2>Resultado do sorteio</h2><div id="resultDisplay" class="muted">O resultado ainda não foi lançado.</div><div id="ownerResultControls" class="hidden"><label for="drawNumbers">Informe as 6 dezenas sorteadas (separadas por vírgula)</label><input id="drawNumbers" placeholder="Ex.: 05, 12, 23, 34, 45, 58" inputmode="numeric"><div class="row"><button id="saveResult">Salvar resultado</button></div><div id="resultMsg"></div></div></section>
     <section class="panel"><h2>Meus jogos <span class="tag" id="myCount">0/5</span></h2><div id="myGames" class="muted">Carregando...</div></section>
     <section class="panel"><h2>Jogos de todos os participantes</h2><p class="small">Todos os participantes cadastrados podem consultar os nomes e jogos compartilhados.</p><div id="allGames">Carregando...</div></section>
   </section>
@@ -55,7 +56,8 @@
   const SUPABASE_KEY = "sb_publishable_P12WehiEZS5j4arxSK8NAw_C4vKi84j";
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = id => document.getElementById(id);
-  let user = null, profile = null, selected = [];
+  const OWNER_ID = "11c3cf33-f9bb-4254-a719-20b6b9f02520";
+  let user = null, profile = null, selected = [], drawNumbers = [];
   const say = (id, text, error=false) => { $(id).innerHTML = text ? `<div class="msg ${error?'error':''}">${text}</div>` : ""; };
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function drawPad(){
@@ -79,17 +81,29 @@
     if(error) throw error; profile=data; $("myName").textContent=profile.display_name;
   }
   async function refresh(){
-    const [{data:mine,error:e1},{data:all,error:e2}]=await Promise.all([
+    const [{data:mine,error:e1},{data:all,error:e2},{data:result,error:e3}]=await Promise.all([
       db.from("games").select("id,game_number,numbers,created_at").eq("user_id",user.id).order("game_number"),
-      db.from("games").select("id,user_id,game_number,numbers,profiles(display_name)").order("created_at")
+      db.from("games").select("id,user_id,game_number,numbers,profiles(display_name)").order("created_at"),
+      db.from("draw_results").select("numbers,drawn_at").eq("id",1).maybeSingle()
     ]);
-    if(e1||e2){say("gameMsg",esc((e1||e2).message),true);return;}
+    if(e1||e2||e3){say("gameMsg",esc((e1||e2||e3).message),true);return;}
+    drawNumbers = result?.numbers || [];
+    const isOwner = user.id === OWNER_ID;
+    $("ownerResultControls").classList.toggle("hidden",!isOwner);
+    $("resultDisplay").innerHTML = drawNumbers.length
+      ? `<div class="balls">${drawNumbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum hit">${String(n).padStart(2,"0")}</span>`).join("")}</div><p class="small">Resultado lançado. Os acertos aparecem em verde nos jogos abaixo.</p>`
+      : "O resultado ainda não foi lançado.";
+    if(isOwner && drawNumbers.length) $("drawNumbers").value=drawNumbers.slice().sort((a,b)=>a-b).map(n=>String(n).padStart(2,"0")).join(", ");
     $("myCount").textContent=`${mine.length}/5`;
     $("myGames").innerHTML=mine.length?mine.map(g=>gameHtml(g,true)).join(""):"<p class='muted'>Você ainda não salvou nenhum jogo.</p>";
-    $("allGames").innerHTML=all.length?all.map(g=>`<div class="person"><div class="row"><h3>${esc(g.profiles?.display_name||"Participante")}</h3><span class="tag">Jogo ${g.game_number}</span>${g.user_id===user.id?'<span class="tag">Seu</span>':''}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum">${String(n).padStart(2,"0")}</span>`).join("")}</div></div>`).join(""):"<p class='muted'>Ainda não há jogos cadastrados.</p>";
-    $("myGames").querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>deleteGame(b.dataset.delete)));
+    $("allGames").innerHTML=all.length?all.map(g=>{
+      const hits=g.numbers.filter(n=>drawNumbers.includes(n)).length;
+      const adminDelete=isOwner && drawNumbers.length ? `<button class="danger" data-delete="${g.id}">Excluir jogo</button>` : "";
+      return `<div class="person"><div class="row"><h3>${esc(g.profiles?.display_name||"Participante")}</h3><span class="tag">Jogo ${g.game_number}</span>${g.user_id===user.id?'<span class="tag">Seu</span>':''}${drawNumbers.length?`<span class="tag">${hits} acerto(s)</span>`:""}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum ${drawNumbers.includes(n)?"hit":""}">${String(n).padStart(2,"0")}</span>`).join("")}</div>${adminDelete}</div>`;
+    }).join(""):"<p class='muted'>Ainda não há jogos cadastrados.</p>";
+    $("allGames").querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>deleteGame(b.dataset.delete)));
   }
-  function gameHtml(g, own){return `<div class="game"><div class="gamehead"><strong>Jogo ${g.game_number}</strong>${own?`<button class="danger" data-delete="${g.id}">Excluir</button>`:""}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum">${String(n).padStart(2,"0")}</span>`).join("")}</div></div>`;}
+  function gameHtml(g, own){const hits=g.numbers.filter(n=>drawNumbers.includes(n)).length;return `<div class="game"><div class="gamehead"><strong>Jogo ${g.game_number}</strong>${drawNumbers.length?`<span class="tag">${hits} acerto(s)</span>`:""}</div><div class="balls">${g.numbers.slice().sort((a,b)=>a-b).map(n=>`<span class="ballnum ${drawNumbers.includes(n)?"hit":""}">${String(n).padStart(2,"0")}</span>`).join("")}</div></div>`;}
   async function deleteGame(id){
     if(!confirm("Excluir este jogo?"))return;
     const {error}=await db.from("games").delete().eq("id",id);
@@ -121,6 +135,13 @@
     const numbers=selected.slice().sort((a,b)=>a-b);
     const {error}=await db.from("games").insert({user_id:user.id,game_number:slot,numbers});
     if(error)say("gameMsg",esc(error.message),true);else{selected=[];renderSelected();say("gameMsg",`Jogo ${slot} salvo com sucesso!`);await refresh();}
+  };
+  $("saveResult").onclick=async()=>{
+    const nums=($("drawNumbers").value.match(/\d+/g)||[]).map(Number);
+    if(nums.length!==6||new Set(nums).size!==6||nums.some(n=>n<1||n>60)){say("resultMsg","Informe exatamente 6 dezenas diferentes, entre 01 e 60.",true);return;}
+    const {error}=await db.from("draw_results").upsert({id:1,numbers:nums.sort((a,b)=>a-b),updated_by:user.id,drawn_at:new Date().toISOString(),updated_at:new Date().toISOString()});
+    if(error){say("resultMsg",esc(error.message),true);return;}
+    say("resultMsg","Resultado salvo! Os jogos foram conferidos.");await refresh();
   };
   $("clearPick").onclick=()=>{selected=[];renderSelected();};
   drawPad();
